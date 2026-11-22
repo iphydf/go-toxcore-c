@@ -14,7 +14,12 @@ go_test(
     name = "toxencryptsave_test",
     size = "small",
     srcs = ["toxencryptsave_test.go"],
-    race = "on",
+    # Go's race runtime is a ThreadSanitizer, which can't share a binary
+    # with asan, msan or ubsan.
+    race = select({
+        "//tools/config:asan-msan-or-ubsan": "off",
+        "//conditions:default": "on",
+    }),
     deps = [
         ":toxencryptsave",
         "//go-toxcore-c:go_default_library",

@@ -36,7 +36,12 @@ go_test(
     name = "go_default_test",
     size = "large",
     srcs = ["tox_test.go"],
-    race = "on",
+    # Go's race runtime is a ThreadSanitizer, which can't share a binary
+    # with asan, msan or ubsan.
+    race = select({
+        "//tools/config:asan-msan-or-ubsan": "off",
+        "//conditions:default": "on",
+    }),
     deps = [
         ":go_default_library",
         "//go-toxcore-c/internal/toxtest",

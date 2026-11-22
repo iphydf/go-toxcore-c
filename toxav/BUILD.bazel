@@ -22,7 +22,12 @@ go_test(
     name = "toxav_test",
     size = "large",
     srcs = ["toxav_test.go"],
-    race = "on",
+    # Go's race runtime is a ThreadSanitizer, which can't share a binary
+    # with asan, msan or ubsan.
+    race = select({
+        "//tools/config:asan-msan-or-ubsan": "off",
+        "//conditions:default": "on",
+    }),
     deps = [
         ":toxav",
         "//go-toxcore-c:go_default_library",
