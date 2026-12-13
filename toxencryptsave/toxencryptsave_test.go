@@ -13,20 +13,20 @@ var passphrase = []byte("correct horse")
 
 func TestEncryptDecrypt(t *testing.T) {
 	plaintext := []byte("a profile")
-	ciphertext, err := toxencryptsave.Encrypt(plaintext, passphrase)
+	ciphertext, err := toxencryptsave.PassEncrypt(plaintext, passphrase)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !toxencryptsave.IsDataEncrypted(ciphertext) || toxencryptsave.IsDataEncrypted(plaintext) {
 		t.Error("IsDataEncrypted can't tell them apart")
 	}
-	if got, err := toxencryptsave.Decrypt(ciphertext, passphrase); err != nil || !bytes.Equal(got, plaintext) {
+	if got, err := toxencryptsave.PassDecrypt(ciphertext, passphrase); err != nil || !bytes.Equal(got, plaintext) {
 		t.Errorf("decrypted %q, %v", got, err)
 	}
-	if _, err := toxencryptsave.Decrypt(ciphertext, []byte("wrong")); err != toxencryptsave.ErrDecryptionFailed {
+	if _, err := toxencryptsave.PassDecrypt(ciphertext, []byte("wrong")); err != toxencryptsave.ErrDecryptionFailed {
 		t.Errorf("wrong passphrase: %v", err)
 	}
-	if _, err := toxencryptsave.Decrypt(plaintext, passphrase); err != toxencryptsave.ErrDecryptionInvalidLength {
+	if _, err := toxencryptsave.PassDecrypt(plaintext, passphrase); err != toxencryptsave.ErrDecryptionInvalidLength {
 		t.Errorf("short data: %v", err)
 	}
 	if _, err := toxencryptsave.Salt(plaintext); err != toxencryptsave.ErrGetSaltBadFormat {
@@ -36,7 +36,7 @@ func TestEncryptDecrypt(t *testing.T) {
 
 // A key derived again from the salt decrypts what the passphrase encrypted.
 func TestPassKeyFromSalt(t *testing.T) {
-	ciphertext, err := toxencryptsave.Encrypt([]byte("a profile"), passphrase)
+	ciphertext, err := toxencryptsave.PassEncrypt([]byte("a profile"), passphrase)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestPassKeyFromSalt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := toxencryptsave.Decrypt(again, passphrase); err != nil || string(got) != "again" {
+	if got, err := toxencryptsave.PassDecrypt(again, passphrase); err != nil || string(got) != "again" {
 		t.Errorf("decrypted %q, %v", got, err)
 	}
 	if _, err := key.Encrypt(nil); err != toxencryptsave.ErrEncryptionNull {
@@ -87,12 +87,12 @@ func TestEncryptedProfile(t *testing.T) {
 	}
 
 	opts := tox.DefaultOptions()
-	opts.SavedataType = tox.SavedataTypeToxSave
+	opts.SavedataType = tox.OptionsSavedataTypeToxSave
 	opts.SavedataData = saved
 	if _, err := tox.New(opts); err != tox.ErrNewLoadEncrypted {
 		t.Errorf("loading the encrypted profile: %v", err)
 	}
-	if opts.SavedataData, err = toxencryptsave.Decrypt(saved, passphrase); err != nil {
+	if opts.SavedataData, err = toxencryptsave.PassDecrypt(saved, passphrase); err != nil {
 		t.Fatal(err)
 	}
 	if b := toxtest.New(t, opts); b.PublicKey() != a.PublicKey() {

@@ -20,6 +20,15 @@ type Handle struct {
 // can't import it.
 var Of func(tox any) *Handle
 
+// Holds checks that a handle of package tox, such as a tox.Friend, belongs to
+// this instance, and that C hasn't given its number to something else. The
+// caller holds the mutex. Package tox sets it.
+var Holds func(h *Handle, v any) bool
+
+// FriendAt makes the tox.Friend with this number. The caller holds the mutex.
+// Package tox sets it.
+var FriendAt func(tox any, number uint32) any
+
 func New(ptr unsafe.Pointer) *Handle {
 	return &Handle{ptr: ptr, beforeClose: map[int]func(){}}
 }
@@ -43,6 +52,11 @@ func (h *Handle) LockOrNil() unsafe.Pointer {
 
 func (h *Handle) Unlock() {
 	h.mu.Unlock()
+}
+
+// Pointer returns the instance. The caller holds the mutex.
+func (h *Handle) Pointer() unsafe.Pointer {
+	return h.ptr
 }
 
 // BeforeClose makes Close call f, with the mutex held, before it kills the

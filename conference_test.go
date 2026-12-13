@@ -100,7 +100,7 @@ func TestConference(t *testing.T) {
 		return len(seen) == 2
 	})
 
-	// A peer that goes offline, rather than leaving, stays in the list.
+	// Disconnected peers remain in the list instead of leaving.
 	if err := ca.SetMaxOffline(5); err != nil {
 		t.Fatal(err)
 	}

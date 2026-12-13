@@ -78,12 +78,12 @@ func TestSavedataKeepsIdentity(t *testing.T) {
 	if err := a.SetStatusMessage("here"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.FriendAddNoRequest(b.PublicKey()); err != nil {
+	if _, err := a.FriendAddNorequest(b.PublicKey()); err != nil {
 		t.Fatal(err)
 	}
 
 	opts := tox.DefaultOptions()
-	opts.SavedataType = tox.SavedataTypeToxSave
+	opts.SavedataType = tox.OptionsSavedataTypeToxSave
 	opts.SavedataData = a.Savedata()
 	restored := toxtest.New(t, opts)
 
@@ -131,10 +131,10 @@ func TestErrors(t *testing.T) {
 
 func TestDefaultOptions(t *testing.T) {
 	want := tox.Options{
-		IPv6Enabled:             true,
+		Ipv6Enabled:             true,
 		UDPEnabled:              true,
 		LocalDiscoveryEnabled:   true,
-		DHTAnnouncementsEnabled: true,
+		DhtAnnouncementsEnabled: true,
 		HolePunchingEnabled:     true,
 	}
 	if got := tox.DefaultOptions(); !reflect.DeepEqual(*got, want) {
@@ -148,13 +148,13 @@ func TestNewErrors(t *testing.T) {
 		want error
 	}{
 		{func(o *tox.Options) { o.ProxyType = 7 }, tox.ErrNewProxyBadType},
-		{func(o *tox.Options) { o.ProxyType = tox.ProxyTypeSOCKS5 }, tox.ErrNewProxyBadPort},
+		{func(o *tox.Options) { o.ProxyType = tox.OptionsProxyTypeSocks5 }, tox.ErrNewProxyBadPort},
 		{func(o *tox.Options) {
-			o.ProxyType, o.ProxyHost, o.ProxyPort = tox.ProxyTypeHTTP, "proxy.example", 8080
+			o.ProxyType, o.ProxyHost, o.ProxyPort = tox.OptionsProxyTypeHTTP, "proxy.example", 8080
 			o.ExperimentalDisableDNS = true
 		}, tox.ErrNewProxyBadHost},
 		{func(o *tox.Options) {
-			o.SavedataType, o.SavedataData = tox.SavedataTypeSecretKey, []byte("short")
+			o.SavedataType, o.SavedataData = tox.OptionsSavedataTypeSecretKey, []byte("short")
 		}, tox.ErrNewLoadBadFormat},
 	} {
 		opts := tox.DefaultOptions()
@@ -173,7 +173,7 @@ func TestSelf(t *testing.T) {
 	opts.StartPort, opts.EndPort = 33600, 33699
 	x := toxtest.New(t, opts)
 
-	// The address ends with the nospam and a 2 byte checksum.
+	// Verify the address ends with the nospam and 2-byte checksum.
 	x.SetNospam(0x12345678)
 	address := x.Address()
 	if x.Nospam() != 0x12345678 || !bytes.Equal(address[len(address)-6:len(address)-2], []byte{0x12, 0x34, 0x56, 0x78}) {
@@ -195,7 +195,7 @@ func TestSelf(t *testing.T) {
 
 	opts = tox.DefaultOptions()
 	key := x.SecretKey()
-	opts.SavedataType, opts.SavedataData = tox.SavedataTypeSecretKey, key[:]
+	opts.SavedataType, opts.SavedataData = tox.OptionsSavedataTypeSecretKey, key[:]
 	if restored := toxtest.New(t, opts); restored.PublicKey() != x.PublicKey() {
 		t.Errorf("secret key gave %v, not %v", restored.PublicKey(), x.PublicKey())
 	}

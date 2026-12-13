@@ -8,15 +8,14 @@ go_library(
     srcs = [
         "cgo.go",
         "conference.go",
-        "conference_errors.go",
         "conference_events.go",
         "errors.go",
         "events.go",
         "file.go",
         "friend.go",
         "group.go",
-        "group_errors.go",
         "group_events.go",
+        "instance.go",
         "log.go",
         "options.go",
         "tox.go",
@@ -41,9 +40,15 @@ go_test(
         "file_test.go",
         "friend_test.go",
         "group_test.go",
+        "handle_test.go",
         "tox_test.go",
     ],
-    race = "on",
+    # Go's race runtime is a ThreadSanitizer, which can't share a binary
+    # with asan, msan or ubsan.
+    race = select({
+        "//tools/config:asan-msan-or-ubsan": "off",
+        "//conditions:default": "on",
+    }),
     deps = [
         ":go_default_library",
         "//go-toxcore-c/internal/toxtest",
