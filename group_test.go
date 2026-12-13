@@ -20,8 +20,8 @@ func TestGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Group messages only go to peers we are connected to, so both wait to
-	// see the other join.
+	// Tox only sends group messages to connected peers. Both peers wait until the
+	// other joins.
 	var gb tox.Group
 	var bob, alice tox.GroupPeer
 	seen := toxtest.Seen{}
@@ -201,7 +201,7 @@ func TestGroup(t *testing.T) {
 		t.Errorf("peer limit %d, %v", limit, err)
 	}
 
-	// Alice makes Bob a moderator, takes it back, and kicks him out.
+	// Alice promotes Bob to moderator, demotes him and kicks him.
 	if err := bob.SetIgnore(true); err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +271,7 @@ func TestGroupJoin(t *testing.T) {
 		return ok && fail.Group == gb && fail.FailType == tox.GroupJoinFailInvalidPassword
 	})
 
-	// Joining a group we have tries again, with the new password.
+	// Rejoining an existing group retries with the new password.
 	if again, err := b.GroupJoin(chatID, "bob", "secret"); err != nil || again != gb {
 		t.Fatalf("joined again as %v, %v", again, err)
 	}

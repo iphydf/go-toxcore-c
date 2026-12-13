@@ -30,7 +30,8 @@ func String(name, prefix, typeName string, value uint32) string {
 // Error turns C's name for an error, such as "TOX_ERR_FRIEND_ADD_TOO_LONG" for
 // prefix "TOX_ERR_FRIEND_ADD_", into "pkg: friend add: too long".
 func Error(pkg, name, prefix string, code uint32) string {
-	op := words(strings.TrimSuffix(strings.TrimPrefix(prefix, "TOX_ERR_"), "_"))
+	_, op, _ := strings.Cut(strings.TrimSuffix(prefix, "_"), "_ERR_")
+	op = words(op)
 	if s, ok := Value(name, prefix); ok {
 		return pkg + ": " + op + ": " + s
 	}

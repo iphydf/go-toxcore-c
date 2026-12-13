@@ -2,7 +2,13 @@ load("@io_bazel_rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "toxencryptsave",
-    srcs = ["toxencryptsave.go"],
+    srcs = [
+        "cgo.go",
+        "errors.go",
+        "instance.go",
+        "toxencryptsave.go",
+        "types.go",
+    ],
     cdeps = ["//c-toxcore"],
     cgo = True,
     importpath = "github.com/TokTok/go-toxcore-c/toxencryptsave",
@@ -14,7 +20,12 @@ go_test(
     name = "toxencryptsave_test",
     size = "small",
     srcs = ["toxencryptsave_test.go"],
-    race = "on",
+    # Go's race runtime is a ThreadSanitizer, which can't share a binary
+    # with asan, msan or ubsan.
+    race = select({
+        "//tools/config:asan-msan-or-ubsan": "off",
+        "//conditions:default": "on",
+    }),
     deps = [
         ":toxencryptsave",
         "//go-toxcore-c:go_default_library",

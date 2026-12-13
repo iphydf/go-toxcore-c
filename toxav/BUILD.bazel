@@ -4,8 +4,11 @@ go_library(
     name = "toxav",
     srcs = [
         "av.go",
+        "callbacks.go",
+        "cgo.go",
         "errors.go",
         "events.go",
+        "instance.go",
         "types.go",
     ],
     cdeps = ["//c-toxcore"],
@@ -14,6 +17,7 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "//go-toxcore-c:go_default_library",
+        "//go-toxcore-c/internal/cname",
         "//go-toxcore-c/internal/handle",
     ],
 )
@@ -25,7 +29,12 @@ go_test(
         "errors_test.go",
         "toxav_test.go",
     ],
-    race = "on",
+    # Go's race runtime is a ThreadSanitizer, which can't share a binary
+    # with asan, msan or ubsan.
+    race = select({
+        "//tools/config:asan-msan-or-ubsan": "off",
+        "//conditions:default": "on",
+    }),
     deps = [
         ":toxav",
         "//go-toxcore-c:go_default_library",
