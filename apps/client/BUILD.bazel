@@ -1,0 +1,180 @@
+load("@io_bazel_rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+load("//third_party/gio:defs.bzl", "gio_android_apk")
+load("//tools/app:defs.bzl", "app")
+
+genrule(
+    name = "emoji_fonts",
+    srcs = [
+        "fonts/subset_emoji.py",
+        "@noto_emoji_fonts//:LICENSE",
+        "@noto_emoji_fonts//:NotoColorEmoji.ttf",
+    ],
+    outs = [
+        "fonts/LICENSE",
+        "fonts/emoji.ttf",
+    ],
+    cmd = "$(execpath @python3_fonttools//:bin/python3) $(execpath fonts/subset_emoji.py) --pyftsubset $(execpath @python3_fonttools//:bin/pyftsubset) --noto-ttf $(execpath @noto_emoji_fonts//:NotoColorEmoji.ttf) --noto-license $(execpath @noto_emoji_fonts//:LICENSE) --out-ttf $(execpath fonts/emoji.ttf) --out-license $(execpath fonts/LICENSE)",
+    tools = [
+        "@python3_fonttools//:bin/pyftsubset",
+        "@python3_fonttools//:bin/python3",
+    ],
+)
+
+go_library(
+    name = "gtox_lib",
+    srcs = [
+        "avatar.go",
+        "calls.go",
+        "camera_linux.go",
+        "chat.go",
+        "conferences.go",
+        "core.go",
+        "files.go",
+        "friends.go",
+        "groups.go",
+        "home.go",
+        "main.go",
+        "media_android.go",
+        "media_linux.go",
+        "media_other.go",
+        "nodes.go",
+        "platform.go",
+        "platform_android.go",
+        "platform_linux.go",
+        "platform_other.go",
+        "settings.go",
+        "sqlcipher_android.go",
+        "store.go",
+        "ui.go",
+        "ui_call.go",
+        "ui_files.go",
+        "ui_friend.go",
+        "ui_group.go",
+        "ui_menu.go",
+        "ui_new.go",
+        "ui_settings.go",
+        "ui_start.go",
+    ],
+    cdeps = select({
+        "@io_bazel_rules_go//go/platform:linux": ["@libpulseaudio"],
+        "//conditions:default": [],
+    }),
+    cgo = True,
+    clinkopts = select({
+        "@io_bazel_rules_go//go/platform:android": ["-Wl,-z,max-page-size=16384"],
+        "//conditions:default": [],
+    }),
+    embedsrcs = [
+        "appicon.png",
+        ":emoji_fonts",
+    ],
+    importpath = "github.com/TokTok/go-toxcore-c/apps/client",
+    visibility = ["//visibility:private"],
+    deps = [
+        "//go-toxcore-c:go_default_library",
+        "//go-toxcore-c/toxav",
+        "//go-toxcore-c/toxencryptsave",
+        "@com_github_mattn_go_sqlite3//:go-sqlite3",
+        "@io_rsc_qr//:qr",
+        "@org_gioui//app",
+        "@org_gioui//font",
+        "@org_gioui//font/gofont",
+        "@org_gioui//font/opentype",
+        "@org_gioui//io/clipboard",
+        "@org_gioui//io/key",
+        "@org_gioui//io/semantic",
+        "@org_gioui//io/system",
+        "@org_gioui//layout",
+        "@org_gioui//op",
+        "@org_gioui//op/clip",
+        "@org_gioui//op/paint",
+        "@org_gioui//text",
+        "@org_gioui//unit",
+        "@org_gioui//widget",
+        "@org_gioui//widget/material",
+        "@org_gioui_x//explorer",
+        "@org_golang_x_image//draw",
+    ] + select({
+        "@io_bazel_rules_go//go/platform:android": [
+            "@st_wow_git_gmp_jni//:jni",
+        ],
+        "@io_bazel_rules_go//go/platform:linux": [
+            "@com_github_godbus_dbus_v5//:dbus",
+        ],
+        "//conditions:default": [],
+    }),
+)
+
+go_binary(
+    name = "gtox",
+    embed = [":gtox_lib"],
+    visibility = ["//visibility:public"],
+    x_defs = {
+        "main.version": "0.0.1",
+    },
+)
+
+genrule(
+    name = "ic_launcher_layer",
+    srcs = ["appicon.png"],
+    outs = ["drawable-nodpi/ic_launcher_layer.png"],
+    cmd = "cp $< $@",
+    target_compatible_with = ["@platforms//os:android"],
+)
+
+gio_android_apk(
+    name = "apk",
+    out = "gtox.apk",
+    abis = [
+        "arm64-v8a",
+        "armeabi-v7a",
+    ],
+    embed = [":gtox_lib"],
+    extra_resources = [":ic_launcher_layer"],
+    java_srcs = [
+        "android/java/chat/tox/gotox/BootReceiver.java",
+        "android/java/chat/tox/gotox/Media.java",
+        "android/java/chat/tox/gotox/Platform.java",
+        "android/java/chat/tox/gotox/ToxService.java",
+    ],
+    manifest = "android/AndroidManifest.xml",
+    min_sdk = 29,
+    resources = glob(["android/res/**"]),
+    target_sdk = 35,
+    use_explorer = True,
+    version_code = 2,
+    version_name = "0.0.1",
+    x_defs = {
+        "main.version": "0.0.1",
+    },
+)
+
+app(
+    name = "app",
+    android = ":apk",
+    app_name = "gtox",
+    linux = ":gtox",
+)
+
+go_test(
+    name = "gtox_test",
+    size = "large",
+    srcs = [
+        "camera_linux_test.go",
+        "core_test.go",
+        "home_test.go",
+        "store_test.go",
+        "ui_test.go",
+    ],
+    embed = [":gtox_lib"],
+    # The OpenSSL under SQLCipher isn't built with msan.
+    tags = ["no-msan"],
+    deps = [
+        "//go-toxcore-c:go_default_library",
+        "//go-toxcore-c/internal/toxtest",
+        "@org_gioui//io/input",
+        "@org_gioui//layout",
+        "@org_gioui//op",
+        "@org_gioui//unit",
+    ],
+)

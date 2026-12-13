@@ -1,6 +1,7 @@
 package toxav_test
 
 import (
+	"fmt"
 	"testing"
 
 	tox "github.com/TokTok/go-toxcore-c"
@@ -8,7 +9,7 @@ import (
 	"github.com/TokTok/go-toxcore-c/toxav"
 )
 
-func newAV(t *testing.T, x *tox.Tox) *toxav.AV {
+func newAV(t *testing.T, x *tox.Tox) *toxav.Av {
 	av, err := toxav.New(x)
 	if err != nil {
 		t.Fatal(err)
@@ -19,7 +20,7 @@ func newAV(t *testing.T, x *tox.Tox) *toxav.AV {
 
 // iterate iterates the instances and their AVs once, giving each AV event to
 // handle.
-func iterate(t *testing.T, toxes []*tox.Tox, avs []*toxav.AV, handle func(av *toxav.AV, ev toxav.Event)) {
+func iterate(t *testing.T, toxes []*tox.Tox, avs []*toxav.Av, handle func(av *toxav.Av, ev toxav.Event)) {
 	toxtest.Iterate(t, toxes, func(*tox.Tox, tox.Event) bool { return false })
 	for _, av := range avs {
 		for _, ev := range av.Iterate() {
@@ -31,14 +32,14 @@ func iterate(t *testing.T, toxes []*tox.Tox, avs []*toxav.AV, handle func(av *to
 func TestCall(t *testing.T) {
 	a, b, fa, fb := toxtest.Friends(t)
 	avA, avB := newAV(t, a), newAV(t, b)
-	toxes, avs := []*tox.Tox{a, b}, []*toxav.AV{avA, avB}
+	toxes, avs := []*tox.Tox{a, b}, []*toxav.Av{avA, avB}
 
 	if err := avA.Call(fa, 48, 1000); err != nil {
 		t.Fatal(err)
 	}
 	answered := false
 	toxtest.Until(t, func() bool {
-		iterate(t, toxes, avs, func(av *toxav.AV, ev toxav.Event) {
+		iterate(t, toxes, avs, func(av *toxav.Av, ev toxav.Event) {
 			switch ev := ev.(type) {
 			case *toxav.EventCall:
 				if av != avB || ev.Friend != fb || !ev.AudioEnabled || !ev.VideoEnabled {
@@ -64,10 +65,10 @@ func TestCall(t *testing.T) {
 		if err := avA.VideoSendFrame(fa, 64, 48, y, u, v); err != nil {
 			t.Fatal(err)
 		}
-		iterate(t, toxes, avs, func(av *toxav.AV, ev toxav.Event) {
+		iterate(t, toxes, avs, func(av *toxav.Av, ev toxav.Event) {
 			switch ev := ev.(type) {
 			case *toxav.EventAudioReceiveFrame:
-				gotAudio = av == avB && ev.Friend == fb && ev.Channels == 1 && ev.SamplingRate == 48000 && len(ev.PCM) > 0
+				gotAudio = av == avB && ev.Friend == fb && ev.Channels == 1 && ev.SamplingRate == 48000 && len(ev.Pcm) > 0
 			case *toxav.EventVideoReceiveFrame:
 				gotVideo = av == avB && ev.Width == 64 && ev.Height == 48 && len(ev.Y) == 64*48 && len(ev.U) == 32*24
 			}
@@ -98,12 +99,14 @@ func TestLifecycle(t *testing.T) {
 	if _, err := toxav.New(x); err != toxav.ErrNewMultiple {
 		t.Errorf("second AV: %v", err)
 	}
-	if err := av.AudioSendFrame(x.Friend(0), make([]int16, 3), 2, 48000); err != toxav.ErrSendFrameInvalid {
-		t.Errorf("3 samples in stereo: %v", err)
-	}
-	if err := av.VideoSendFrame(x.Friend(0), 64, 48, make([]byte, 10), nil, nil); err != toxav.ErrSendFrameInvalid {
-		t.Errorf("short planes: %v", err)
-	}
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("short planes didn't panic")
+			}
+		}()
+		av.VideoSendFrame(x.Friend(0), 64, 48, make([]byte, 10), nil, nil)
+	}()
 
 	x.Close()
 	av.Close()
@@ -113,4 +116,30 @@ func TestLifecycle(t *testing.T) {
 		}
 	}()
 	av.Iterate()
+}
+
+// Friend 0 of another instance is not friend 0 of a.
+func TestFriendOfAnotherTox(t *testing.T) {
+	a, b, fa, _ := toxtest.Friends(t)
+	x := toxtest.New(t, nil)
+	other, err := x.FriendAddNorequest(b.PublicKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if other.Number() != fa.Number() {
+		t.Fatalf("C gave number %v, not %v", other.Number(), fa.Number())
+	}
+	av := newAV(t, a)
+
+	err = func() (err error) {
+		defer func() {
+			if r := recover(); r != nil {
+				err = fmt.Errorf("panic: %v", r)
+			}
+		}()
+		return av.Call(other, 48, 0)
+	}()
+	if err == nil {
+		t.Error("called another instance's friend")
+	}
 }

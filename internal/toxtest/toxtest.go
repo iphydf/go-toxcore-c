@@ -17,7 +17,7 @@ func New(t testing.TB, opts *tox.Options) *tox.Tox {
 	if opts == nil {
 		opts = tox.DefaultOptions()
 	}
-	opts.IPv6Enabled = false
+	opts.Ipv6Enabled = false
 	opts.LocalDiscoveryEnabled = false
 	opts.LogCallback = func(level tox.LogLevel, file string, line uint32, function, message string) {
 		if level >= tox.LogLevelWarning {
@@ -40,7 +40,7 @@ func newRelayTox(t testing.TB) (*tox.Tox, tox.Port) {
 			t.Fatal(err)
 		}
 		opts := tox.DefaultOptions()
-		opts.IPv6Enabled = false
+		opts.Ipv6Enabled = false
 		opts.LocalDiscoveryEnabled = false
 		opts.TCPPort = tox.Port(l.Addr().(*net.TCPAddr).Port)
 		l.Close()
@@ -170,7 +170,7 @@ func Friends(t testing.TB) (a, b *tox.Tox, fa, fb tox.Friend) {
 			if ev.PublicKey != a.PublicKey() || ev.Message != "hi" {
 				t.Errorf("request from %v: %q", ev.PublicKey, ev.Message)
 			}
-			if fb, err = b.FriendAddNoRequest(ev.PublicKey); err != nil {
+			if fb, err = b.FriendAddNorequest(ev.PublicKey); err != nil {
 				t.Fatal(err)
 			}
 		case *tox.EventFriendConnectionStatus:
@@ -183,7 +183,7 @@ func Friends(t testing.TB) (a, b *tox.Tox, fa, fb tox.Friend) {
 	return a, b, fa, fb
 }
 
-// Seen holds the names of the events a test has seen.
+// Seen records the event names observed during a test.
 type Seen map[string]bool
 
 // Mark records that the thing was seen, if ok.

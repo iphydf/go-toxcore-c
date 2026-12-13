@@ -6,11 +6,7 @@ package tox
 */
 import "C"
 
-import (
-	"unsafe"
-
-	"github.com/TokTok/go-toxcore-c/internal/cname"
-)
+import "unsafe"
 
 // empty is what an empty input points to, as an empty slice has no address and
 // toxcore only takes NULL where tox.h says _Nullable.
@@ -62,9 +58,4 @@ func readString(size C.size_t, get func(*C.uint8_t)) string {
 	buf := make([]byte, size)
 	get(cOut(buf))
 	return string(buf)
-}
-
-// enumString is the String of an enum type named typeName.
-func enumString(s *C.char, prefix, typeName string, value uint32) string {
-	return cname.String(C.GoString(s), prefix, typeName, value)
 }
